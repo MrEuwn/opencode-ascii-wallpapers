@@ -1,0 +1,37 @@
+[
+  {
+    "id": "boats",
+    "file": "boats.webm",
+    "bytes": 236708
+  },
+  {
+    "id": "fireflies",
+    "file": "fireflies.webm",
+    "bytes": 175847
+  },
+  {
+    "id": "code",
+    "file": "code.webm",
+    "bytes": 157170
+  },
+  {
+    "id": "alpine",
+    "file": "alpine.webm",
+    "bytes": 241062
+  },
+  {
+    "id": "vents",
+    "file": "vents.webm",
+    "bytes": 252034
+  },
+  {
+    "id": "christmas",
+    "file": "christmas.webm",
+    "bytes": 69605
+  },
+  {
+    "id": "santa",
+    "file": "santa.webm",
+    "bytes": 272005
+  }
+]
