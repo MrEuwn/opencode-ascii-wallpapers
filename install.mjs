@@ -34,19 +34,103 @@ function findApp(custom) {
   for (const dir of candidates) {
     if (fs.existsSync(path.join(dir, 'resources', 'app.asar'))) return dir
   }
-  const rune = candidates.find(
-    (dir) =>
-      fs.existsSync(path.join(dir, 'opencode-desktop.exe')) ||
-      fs.existsSync(path.join(dir, 'opencode-desktop.dll')),
-  )
-  if (rune) {
-    fail(
-      'This is OpenCode desktop 2.6+ (Rune engine).\n' +
-        '  2.6.0 removed Electron, so there is no resources/app.asar to patch and this mod cannot be installed.\n' +
-        '  Supported: Electron builds 2.4.x - 2.5.1 (v2.5.1 installer: github.com/anomalyco/opencode/releases/tag/v2.5.1).',
-    )
-  }
   fail('OpenCode desktop not found. Pass --app "C:\\path\\to\\ai.opencode.desktop".')
+}
+
+function findRune(custom) {
+  const candidates = [
+    custom,
+    process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs', 'ai.opencode.desktop'),
+    process.env.PROGRAMFILES && path.join(process.env.PROGRAMFILES, 'OpenCode'),
+    process.env['ProgramFiles(x86)'] && path.join(process.env['ProgramFiles(x86)'], 'OpenCode'),
+  ].filter(Boolean)
+  return (
+    candidates.find(
+      (dir) =>
+        fs.existsSync(path.join(dir, 'opencode-desktop.exe')) ||
+        fs.existsSync(path.join(dir, 'opencode-desktop.dll')),
+    ) || null
+  )
+}
+
+function runeTarget() {
+  return path.join(process.env.LOCALAPPDATA || process.env.HOME || '.', 'opencode-ascii-wallpapers', 'rune-plugin')
+}
+
+function runeConfigFile() {
+  const base = path.join(process.env.USERPROFILE || process.env.HOME || '.', '.config', 'opencode')
+  for (const name of ['opencode.json', 'opencode.jsonc']) {
+    const file = path.join(base, name)
+    if (fs.existsSync(file)) return file
+  }
+  return path.join(base, 'opencode.json')
+}
+
+function readRuneConfig(file) {
+  if (!fs.existsSync(file)) return {}
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch {
+    fail(`Cannot parse ${file} as JSON. Add "${runeTarget()}" to its "plugins" array manually.`)
+  }
+}
+
+function isOurPluginEntry(entry) {
+  const value = typeof entry === 'string' ? entry : entry && typeof entry === 'object' ? entry.package : ''
+  if (typeof value !== 'string') return false
+  const normalized = value.replace(/\\/g, '/').replace(/\/+$/, '')
+  return normalized === runeTarget().replace(/\\/g, '/') || /\/opencode-ascii-wallpapers\/rune-plugin$/.test(normalized)
+}
+
+function installRune(dir) {
+  const source = path.join(ROOT, 'rune-plugin')
+  if (!fs.existsSync(path.join(source, 'plugin.toml'))) fail('rune-plugin folder missing from this repository.')
+  const target = runeTarget()
+  fs.mkdirSync(path.dirname(target), { recursive: true })
+  fs.cpSync(source, target, { recursive: true, force: true })
+  const file = runeConfigFile()
+  const config = readRuneConfig(file)
+  const list = Array.isArray(config.plugins) ? config.plugins : []
+  config.plugins = list.filter((entry) => !isOurPluginEntry(entry))
+  config.plugins.push(target)
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\n')
+  console.log(
+    `\n  Installed the ASCII Wallpaper GUI plugin for OpenCode ${appVersion(dir)} (Rune desktop).\n` +
+      `  Plugin folder: ${target}\n` +
+      `  In OpenCode: click Enable on the plugin prompt (or restart the app).\n` +
+      `  Then press Ctrl+Alt+W to pick a theme.\n`,
+  )
+}
+
+function uninstallRune() {
+  const file = runeConfigFile()
+  if (fs.existsSync(file)) {
+    const config = readRuneConfig(file)
+    if (Array.isArray(config.plugins)) {
+      const before = config.plugins.length
+      config.plugins = config.plugins.filter((entry) => !isOurPluginEntry(entry))
+      if (config.plugins.length !== before) fs.writeFileSync(file, JSON.stringify(config, null, 2) + '\n')
+    }
+  }
+  const target = runeTarget()
+  if (fs.existsSync(target)) fs.rmSync(target, { recursive: true, force: true })
+  console.log('\n  Removed the ASCII Wallpaper GUI plugin. Restart OpenCode to unload it.\n')
+}
+
+function statusRune(dir) {
+  const file = runeConfigFile()
+  let listed = false
+  try {
+    const config = readRuneConfig(file)
+    listed = Array.isArray(config.plugins) && config.plugins.some(isOurPluginEntry)
+  } catch {}
+  const exists = fs.existsSync(path.join(runeTarget(), 'plugin.toml'))
+  console.log(
+    `\n  OpenCode ${appVersion(dir)} (Rune desktop) at ${dir}\n` +
+      `  GUI plugin: ${listed && exists ? 'installed' : 'not installed'}\n` +
+      `  Global config: ${file}\n`,
+  )
 }
 
 function appRunning(dir) {
@@ -65,11 +149,15 @@ function appRunning(dir) {
 }
 
 function appVersion(dir) {
-  try {
-    return fs.readFileSync(path.join(dir, 'resources', 'opencode-cli.version'), 'utf8').trim()
-  } catch {
-    return 'unknown'
+  for (const file of [
+    path.join(dir, 'resources', 'opencode-cli.version'),
+    path.join(dir, 'opencode-cli.version'),
+  ]) {
+    try {
+      return fs.readFileSync(file, 'utf8').trim()
+    } catch {}
   }
+  return 'unknown'
 }
 
 function readAsar(asar, mode = 'r') {
@@ -262,10 +350,21 @@ function status() {
 }
 
 try {
-  if (command === 'install') install()
-  else if (command === 'uninstall') uninstall()
-  else if (command === 'status') status()
-  else fail(`Unknown command "${command}". Use install, uninstall or status.`)
+  if (!['install', 'uninstall', 'status'].includes(command)) {
+    fail(`Unknown command "${command}". Use install, uninstall or status.`)
+  }
+  const rune = findRune(arg('--app'))
+  if (rune) {
+    if (command === 'install') installRune(rune)
+    else if (command === 'uninstall') uninstallRune()
+    else statusRune(rune)
+  } else if (command === 'install') {
+    install()
+  } else if (command === 'uninstall') {
+    uninstall()
+  } else {
+    status()
+  }
 } catch (error) {
   fail(error.message)
 }

@@ -1,0 +1,9 @@
+id = "ascii-wallpaper"
+name = "ASCII Wallpaper"
+version = "0.2.0"
+contract = "1.21"
+description = "Animated ASCII wallpapers for OpenCode, with a theme picker and opacity control."
+entry = "init.js"
+
+[[stores]]
+name = "prefs"
