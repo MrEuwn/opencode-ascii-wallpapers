@@ -34,6 +34,18 @@ function findApp(custom) {
   for (const dir of candidates) {
     if (fs.existsSync(path.join(dir, 'resources', 'app.asar'))) return dir
   }
+  const rune = candidates.find(
+    (dir) =>
+      fs.existsSync(path.join(dir, 'opencode-desktop.exe')) ||
+      fs.existsSync(path.join(dir, 'opencode-desktop.dll')),
+  )
+  if (rune) {
+    fail(
+      'This is OpenCode desktop 2.6+ (Rune engine).\n' +
+        '  2.6.0 removed Electron, so there is no resources/app.asar to patch and this mod cannot be installed.\n' +
+        '  Supported: Electron builds 2.4.x - 2.5.1 (v2.5.1 installer: github.com/anomalyco/opencode/releases/tag/v2.5.1).',
+    )
+  }
   fail('OpenCode desktop not found. Pass --app "C:\\path\\to\\ai.opencode.desktop".')
 }
 

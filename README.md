@@ -19,7 +19,9 @@
 
 - Windows 10/11 (the installer targets the Windows desktop build).
 - Node.js 18 or newer.
-- OpenCode desktop **2.4.5** (tested). Other 2.x builds should work; the installer verifies the archive before patching.
+- OpenCode desktop **2.4.x – 2.5.1** (Electron builds; tested on 2.4.5).
+
+> **Not compatible with OpenCode 2.6.0+.** 2.6.0 replaced Electron with the native Rune engine (`opencode-desktop.exe` + `opencode-desktop.dll`, no `resources/app.asar`), so there is no Electron preload to patch. Running the installer on 2.6+ stops with a clear message. To keep using the wallpapers, install the last Electron build, [v2.5.1](https://github.com/anomalyco/opencode/releases/tag/v2.5.1).
 
 ## Install
 
